@@ -1,0 +1,4 @@
+payload:
+  - '+.ping0.cc'
+  - '+.ippure.com'
+  - '+.bitsflow.cloud'
