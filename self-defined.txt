@@ -2,3 +2,7 @@ payload:
   - '+.ping0.cc'
   - '+.ippure.com'
   - '+.bitsflow.cloud'
+  - '+.backlog.com'
+  - '+.nulab.com'
+  - '+.datadoghq-browser-agent.com'
+  - '+.data.msn.cn'
