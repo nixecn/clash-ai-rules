@@ -10,6 +10,7 @@ AI 服务域名与 IP 清单，用于 Clash / Mihomo 分流规则。
 | `clash-claude-addresses.txt` | 21 | Claude/Anthropic 域名 16 条 + Anthropic 官方固定网段 5 条 |
 | `chatgpt-voice-ip.txt` | 859 | ChatGPT 语音/实时通话的 Azure 出口 IP |
 | `clash-binance-addresses.txt` | 30 | 币安现货/合约/期权/统一账户的 REST、WS、FIX 主机，静态资源与测试网 |
+| `clash-okx-addresses.txt` | 13 | 欧易（OKX）各区域站点、REST/WS 实盘与模拟盘、Web3 钱包与静态资源 |
 
 所有文件为 `payload:` 列表格式，地址不加规则类型前缀。
 
@@ -61,6 +62,37 @@ AI 服务域名与 IP 清单，用于 Clash / Mihomo 分流规则。
 
 `binance.us` 是美国独立实体（账号与服务不互通），国内使用不需要，要就加 `DOMAIN-SUFFIX,binance.us`。`binance.me`、`binance.cloud`、`binance.im`、`binance.org`、`binance.info`、`binance.co` 这些「备用域名 / 镜像站」无法确认为币安持有（`binance.co` 是 2026 年 10 月新注册），不收录，避免把钓鱼站一起放进代理或放行。
 
+## 欧易（OKX）
+
+`clash-okx-addresses.txt` 按官方文档列出当前在用的主机。和币安一样，`*.okx.com` 也是泛解析（任意不存在的子域都返回 NOERROR、只是没有 A 记录），枚举只能当文档用，兜底靠一条后缀：
+
+```yaml
+- DOMAIN-SUFFIX,okx.com,<策略组>
+```
+
+主机按用途分组：
+
+- 站点：`www.okx.com`（全球站）、`my.okx.com`（EEA 欧洲站）、`app.okx.com` / `us.okx.com`（美国站，`us.okx.com` 是 `app.okx.com` 的别名）、`tr.okx.com`（土耳其站）
+- REST：`openapi.okx.com`（2026 年新推的专用 API 域名，功能等同 `www.okx.com`）、`www.okx.com`（仍可用）、`eea.okx.com`（EEA 实盘与模拟盘）
+- WebSocket 实盘：`ws.okx.com`（public / private / business，8443 或 443）
+- WebSocket 模拟盘：`wspap.okx.com`（全球）、`wseea.okx.com`（EEA 实盘）、`wseeapap.okx.com`（EEA 模拟盘）
+- Web3 钱包网页：`web3.okx.com`
+- 静态资源：`static.okx.com`（CloudFront）
+
+### 为什么不收录 IP
+
+OKX 全站走 Cloudflare + CloudFront，没有对外公布的固定段，实测（2027-01-01）：
+
+| 主机 | 解析结果 |
+|---|---|
+| `www` / `openapi` / `ws` / `wspap` / `eea` / `my` / `app` / `web3.okx.com` | `*.okx.com.cdn.cloudflare.net` → 104.18.43.174 / 172.64.144.82 |
+| `static.okx.com` | `dfccd2aelcoyz.cloudfront.net` → 13.35.36.x |
+| `okx.com`（根域） | CloudFront 65.8.76.x |
+
+104.18.x 和 172.64.x 是 Cloudflare 的共享入口，写成 `IP-CIDR` 会把大量非 OKX 站点一起代理。另外老文档里的 `aws.okx.com`、`wsaws.okx.com` 是历史上的 AWS 备用线路，现在解析不到 A 记录，不用单列。
+
+`okex.com`（旧品牌）现在也没有 A 记录，同样不必写进规则。生态里的 `oklink.com`（区块链浏览器）不属于交易所主链路，需要就自己加 `DOMAIN-SUFFIX,oklink.com`。
+
 ## 来源
 
 - OpenAI 网域白名单：https://help.openai.com/en/articles/9247338
@@ -68,3 +100,4 @@ AI 服务域名与 IP 清单，用于 Clash / Mihomo 分流规则。
 - ChatGPT 语音 IP：https://openai.com/chatgpt-voice.json
 - 社区 AI 规则集：https://github.com/dler-io/Rules
 - 币安 API 主机：https://github.com/binance/binance-spot-api-docs 、https://developers.binance.com/docs/derivatives/usds-margined-futures/general-info 、https://developers.binance.com/docs/derivatives/coin-margined-futures/general-info 、https://developers.binance.com/docs/derivatives/option/general-info
+- 欧易 API 主机：https://www.okx.com/docs-v5/zh/ 、https://app.okx.com/docs-v5/agent_zh/ 、https://web3.okx.com/zh-hans/help/how-can-you-protect-yourself-from-a-phishing-attack-okx-wallet
