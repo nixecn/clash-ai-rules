@@ -9,20 +9,21 @@ AI 服务域名与 IP 清单，用于 Clash / Mihomo 分流规则。
 | `clash-ai-addresses.txt` | 134 | ChatGPT/OpenAI、Gemini、xAI、Perplexity、Cursor、Copilot、Windsurf 等域名 |
 | `clash-claude-addresses.txt` | 21 | Claude/Anthropic 域名 16 条 + Anthropic 官方固定网段 5 条 |
 | `chatgpt-voice-ip.txt` | 859 | ChatGPT 语音/实时通话的 Azure 出口 IP |
-| `clash-binance-addresses.txt` | 30 | 币安现货/合约/期权/统一账户的 REST、WS、FIX 主机，静态资源与测试网 |
-| `clash-okx-addresses.txt` | 13 | 欧易（OKX）各区域站点、REST/WS 实盘与模拟盘、Web3 钱包与静态资源 |
+| `clash-binance-addresses.txt` | 4 | 币安 4 条后缀规则：主域、静态资源、只读行情/现货测试网、合约测试网 |
+| `clash-okx-addresses.txt` | 1 | 欧易（OKX）1 条后缀规则：`okx.com` |
 
-所有文件为 `payload:` 列表格式，地址不加规则类型前缀。
+除币安、欧易两个文件外，其余文件为 `payload:` 列表格式，地址不加规则类型前缀（配 `behavior: domain` 精确匹配）。币安/欧易两个文件的条目自带 `DOMAIN-SUFFIX,` 前缀，用 `behavior: classical` 引用，也可以直接粘进 `rules:`。
 
 ## 用法注意
 
 - 域名与 IP 混在同一 payload 时，`behavior: classical` 会解析失败；纯域名用 `behavior: domain`，纯 IP 用 `behavior: ipcidr` 才可直接引用。需要混用时给每行补 `DOMAIN-SUFFIX,` / `IP-CIDR,` 前缀。
 - AI 规则应放在 `GEOIP,CN` 和 `MATCH` 之前。
 - `chatgpt-voice-ip.txt` 是微软 Azure 共享出口段，只对语音链路有意义，不要当通用 AI 规则使用。
+- 后缀规则只在「整个域都是这一家的资产」时才对。币安、欧易符合，一条后缀覆盖全站；AI 那批清单里混着 `workos.com`、`stripe.com`、`cloudflare.com`、`googleapis.com` 这些第三方共享域，压成后缀会把无关流量吃进来，所以保持逐条枚举。
 
 ## 币安（Binance）
 
-`clash-binance-addresses.txt` 是按官方文档逐个列出的主机，用 `behavior: domain` 时是精确匹配。实际部署更推荐直接用后缀兜底，因为 `*.binance.com` 在币安侧是泛解析（随便编一个不存在的子域也会返回币安 AWS 边缘地址），枚举永远追不全新子域：
+`clash-binance-addresses.txt` 只有 4 条后缀，没有逐个子域：
 
 ```yaml
 - DOMAIN-SUFFIX,binance.com,<策略组>
@@ -31,7 +32,15 @@ AI 服务域名与 IP 清单，用于 Clash / Mihomo 分流规则。
 - DOMAIN-SUFFIX,binancefuture.com,<策略组>
 ```
 
-主机按用途分组：
+为什么这样够：
+
+- `binance.com` 一条覆盖站点（www、accounts、download）、现货 REST（api、api-gcp、api1-4）、现货流（stream、stream-sbe、ws-api）、FIX（fix-oe、fix-md）、杠杆风控流（margin-stream）、合约（fapi、fstream、ws-fapi、dapi、dstream）、期权（eapi、nbstream）、统一账户（papi），App 内的推送和新子域同样由这条覆盖。
+- 另外三个是独立业务根，不共享 `binance.com` 后缀，必须单列：`bnbstatic.com`（静态资源）、`binance.vision`（data-api / data-stream / 现货测试网）、`binancefuture.com`（合约测试网 `testnet` / `stream.binancefuture.com`）。
+- 枚举子域没有意义：`*.binance.com` 在币安侧是泛解析，随便编一个不存在的子域也返回币安 AWS 边缘地址，子域还在持续增加，枚举永远落后。
+
+需要精确到单条链路时才按主机写（例如只让 REST 走某节点）：`DOMAIN,api.binance.com`。
+
+主机分组（排查和按链路拆分时参考，规则里不用逐条写）：
 
 - 站点：`www.binance.com`（主站）、`accounts.binance.com`（登录/注册）、`download.binance.com`（App 安装包）
 - 现货：`api.binance.com`、`api-gcp.binance.com`、`api1`-`api4.binance.com`（REST）、`stream.binance.com`、`stream-sbe.binance.com`（行情流）、`ws-api.binance.com`（WS API）、`fix-oe` / `fix-md.binance.com`（FIX，TCP 9000/9002）
@@ -64,13 +73,15 @@ AI 服务域名与 IP 清单，用于 Clash / Mihomo 分流规则。
 
 ## 欧易（OKX）
 
-`clash-okx-addresses.txt` 按官方文档列出当前在用的主机。和币安一样，`*.okx.com` 也是泛解析（任意不存在的子域都返回 NOERROR、只是没有 A 记录），枚举只能当文档用，兜底靠一条后缀：
+`clash-okx-addresses.txt` 只有 1 条后缀，`okx.com` 一条覆盖站点（www、my、app、us、tr）、REST（openapi、www、eea）、WS 实盘（ws）、WS 模拟盘（wspap、wseea、wseeapap）、Web3 钱包（web3）、静态资源（static）：
 
 ```yaml
 - DOMAIN-SUFFIX,okx.com,<策略组>
 ```
 
-主机按用途分组：
+和币安一样，`*.okx.com` 也是泛解析（任意不存在的子域都返回 NOERROR、只是没有 A 记录），枚举子域既追不上也没有语义。
+
+主机分组（排查用）：
 
 - 站点：`www.okx.com`（全球站）、`my.okx.com`（EEA 欧洲站）、`app.okx.com` / `us.okx.com`（美国站，`us.okx.com` 是 `app.okx.com` 的别名）、`tr.okx.com`（土耳其站）
 - REST：`openapi.okx.com`（2026 年新推的专用 API 域名，功能等同 `www.okx.com`）、`www.okx.com`（仍可用）、`eea.okx.com`（EEA 实盘与模拟盘）
