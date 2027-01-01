@@ -2,4 +2,5 @@ payload:
   - '+.binance.com'
   - '+.bnbstatic.com'
   - '+.binance.vision'
+  - '+.binance.info'
   - '+.binancefuture.com'
